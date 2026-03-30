@@ -1,0 +1,301 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <title>Admin Command Center</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css">
+    <script src='https://cdn.jsdelivr.net/npm/fullcalendar@6.1.11/index.global.min.js'></script>
+    <style>
+        body { font-family: 'Poppins', sans-serif; background: linear-gradient(135deg, #e0c3fc 0%, #8ec5fc 100%); min-height: 100vh; padding-bottom: 50px; }
+        .dash-card { border: none; border-radius: 20px; background-color: rgba(255, 255, 255, 0.95); backdrop-filter: blur(10px); box-shadow: 0 15px 35px rgba(0,0,0,0.1); overflow: hidden; margin-bottom: 1.5rem; }
+        .card-header-custom { padding: 1rem 1.5rem; border-bottom: 1px solid rgba(0,0,0,0.05); font-weight: 600; }
+        .header-primary { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; }
+        .header-dark { background: linear-gradient(135deg, #2c3e50 0%, #3498db 100%); color: white; }
+        .header-secondary { background: linear-gradient(135deg, #434343 0%, #000000 100%); color: white; }
+        .form-label { font-weight: 500; color: #4a5568; font-size: 0.9rem; margin-bottom: 6px; }
+        .form-control, .form-select { border-radius: 8px; padding: 8px 12px; border: 1px solid #e2e8f0; background-color: #f8fafc; font-size: 0.95rem; }
+        .form-control[readonly] { background-color: #e2e8f0; color: #4a5568; font-weight: bold; cursor: not-allowed; }
+        .btn-custom { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); border: none; border-radius: 12px; color: white; font-weight: 600; letter-spacing: 1px; text-transform: uppercase; }
+        .table th { font-weight: 600; color: #4a5568; }
+        .fc-event { border: none; border-radius: 6px; padding: 3px; box-shadow: 0 2px 5px rgba(0,0,0,0.1); }
+        .fc-toolbar-title { font-weight: 600 !important; font-size: 1.2rem !important; color: #2c3e50; }
+        .fc-col-header-cell { background-color: #f8fafc; padding: 10px 0; }
+    </style>
+</head>
+<body>
+    <div th:replace="~{navbar :: header}"></div>
+
+    <div class="container-fluid px-4 py-4 mt-3">
+        <div class="row">
+            <div class="col-lg-4">
+                
+                <div class="card dash-card mb-4 bg-light border border-success border-2">
+                    <div class="card-body text-center p-3">
+                        <h6 class="fw-bold text-success mb-2"><i class="bi bi-check-circle-fill me-2"></i>Complete My Shift</h6>
+                        <div th:if="${param.completed}" class="alert alert-success py-1 small fw-bold mb-2">Shift marked complete!</div>
+                        <div th:if="${param.errorNotFinished}" class="alert alert-danger py-1 small fw-bold mb-2">You cannot complete a shift before its end time!</div>
+                        <form th:action="@{/shift/complete}" method="post">
+                            <select name="shiftId" class="form-select form-select-sm mb-2 border-success" required>
+                                <option value="" disabled selected>Select Finished Shift...</option>
+                                <option th:each="shift : ${allShifts}" 
+                                        th:if="${shift.employee.id == currentUser.id and shift.status == 'PENDING' and shift.endTime.isBefore(currentTime)}" 
+                                        th:value="${shift.id}" 
+                                        th:text="${#temporals.format(shift.startTime, 'dd MMM (hh:mm a)')}"></option>
+                            </select>
+                            <button type="submit" class="btn btn-success btn-sm w-100 fw-bold shadow-sm">Mark Complete</button>
+                        </form>
+                    </div>
+                </div>
+
+                <div th:if="${param.errorTimeFormat}" class="alert alert-danger py-2 small fw-bold shadow-sm text-center">
+                    <i class="bi bi-exclamation-triangle-fill me-1"></i> Shifts must start exactly on the hour (:00) or half-hour (:30).
+                </div>
+
+                <div class="card dash-card">
+                    <div class="card-header-custom header-primary"><h5 class="mb-0">Assign Single Shift</h5></div>
+                    <div class="card-body p-4">
+                        <div th:if="${param.errorDuration}" class="alert alert-danger py-2 small fw-bold shadow-sm">Error: Shifts cannot exceed 9 hours!</div>
+                        <div th:if="${param.success}" class="alert alert-success py-2 small fw-bold shadow-sm">Shift saved!</div>
+                        <form th:action="@{/admin/assign-shift}" method="post">
+                            <select name="employee.id" class="form-select mb-3" required>
+                                <option value="" disabled selected>Choose Employee...</option>
+                                <option th:each="user : ${users}" th:value="${user.id}" th:text="${user.fullName}"></option>
+                            </select>
+                            <label class="form-label">Start Time</label>
+                            <input type="datetime-local" id="singleStartTime" name="startTime" class="form-control mb-3" step="1800" required>
+                            <label class="form-label">End Time (Auto-Locked to 9 Hrs)</label>
+                            <input type="datetime-local" id="singleEndTime" name="endTime" class="form-control mb-3" step="1800" readonly required>
+                            <button type="submit" class="btn btn-custom w-100 py-2">Create Shift</button>
+                        </form>
+                    </div>
+                </div>
+
+                <div class="card dash-card mt-4">
+                    <div class="card-header-custom header-secondary"><h5 class="mb-0">Weekly Scheduler</h5></div>
+                    <div class="card-body p-3">
+                        <div th:if="${param.errorPastWeekly}" class="alert alert-danger py-2 small fw-bold shadow-sm">Error: You cannot schedule shifts for days that have already passed!</div>
+                        <form th:action="@{/admin/assign-weekly-shift}" method="post">
+                            <select name="employeeId" class="form-select mb-3" required>
+                                <option value="" disabled selected>Choose Employee...</option>
+                                <option th:each="user : ${users}" th:value="${user.id}" th:text="${user.fullName}"></option>
+                            </select>
+                            <input type="date" name="weekStartDate" class="form-control mb-3" required>
+                            <div class="form-check form-switch mb-3">
+                                <input class="form-check-input" type="checkbox" id="sameShiftBox" onchange="syncShifts()">
+                                <label class="form-check-label fw-bold">Same Shift for entire week</label>
+                            </div>
+                            <table class="table table-sm align-middle text-center mb-0" id="scheduleTable">
+                                <thead class="table-light"><tr><th>Day</th><th>Work?</th><th>Start</th><th>End (9hr)</th></tr></thead>
+                                <tbody>
+                                    <tr th:each="day, stat : ${ {'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'} }">
+                                        <td class="fw-bold" th:text="${day}"></td>
+                                        <td><input type="checkbox" th:name="'working_' + ${stat.index}" value="true" class="form-check-input working-cb" checked onchange="toggleInputs(this)"></td>
+                                        <td><input type="time" th:name="'start_' + ${stat.index}" class="form-control start-input" value="09:00" step="1800"></td>
+                                        <td><input type="time" th:name="'end_' + ${stat.index}" class="form-control end-input" value="18:00" step="1800" readonly></td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                            <button type="submit" class="btn btn-custom w-100 py-2 mt-3">Assign Week</button>
+                        </form>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-lg-8">
+                <div class="card dash-card">
+                    <div class="card-header-custom header-dark d-flex justify-content-between align-items-center">
+                        <h5 class="mb-0"><i class="bi bi-calendar-week me-2"></i>Live Master Schedule</h5>
+                    </div>
+                    <div class="card-body bg-white p-3">
+                        <div id="adminCalendar"></div>
+                    </div>
+                </div>
+
+                <div class="card dash-card mt-4">
+                    <div class="card-header-custom header-secondary d-flex justify-content-between">
+                        <h5 class="mb-0"><i class="bi bi-people me-2"></i>Staff Roster</h5>
+                        <a href="/register" class="btn btn-sm btn-light fw-bold text-dark">Add New</a>
+                    </div>
+                    <div class="card-body p-0 table-responsive">
+                        <table class="table table-hover align-middle mb-0">
+                            <thead class="table-light">
+                                <tr><th class="ps-3">ID</th><th>Name</th><th>Role</th><th>Contact</th><th class="text-end pe-3">Action</th></tr>
+                            </thead>
+                            <tbody>
+                                <tr th:each="u : ${users}">
+                                    <td class="ps-3 fw-bold text-primary" th:text="${u.employeeId}"></td>
+                                    <td class="fw-bold" th:text="${u.fullName}"></td>
+                                    <td th:text="${u.designation}"></td>
+                                    <td><small th:text="${u.phoneNumber}"></small></td>
+                                    <td class="text-end pe-3">
+                                        <form th:action="@{/admin/delete-employee}" method="post" class="m-0">
+                                            <input type="hidden" name="userId" th:value="${u.id}">
+                                            <button type="submit" class="btn btn-sm btn-danger" th:disabled="${u.role == 'ADMIN'}"><i class="bi bi-trash"></i></button>
+                                        </form>
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script th:inline="javascript">
+        document.addEventListener('DOMContentLoaded', function() {
+            
+            // --- SINGLE SHIFT LOGIC (With Auto-Snapping & Fixed Min Time) ---
+            const singleStart = document.getElementById('singleStartTime');
+            const singleEnd = document.getElementById('singleEndTime');
+            
+            // Set min date to prevent past booking, but round UP to nearest 30 mins!
+            const now = new Date();
+            let currentMin = now.getMinutes();
+            
+            if (currentMin > 0 && currentMin <= 30) {
+                now.setMinutes(30);
+            } else if (currentMin > 30) {
+                now.setMinutes(0);
+                now.setHours(now.getHours() + 1);
+            }
+            
+            now.setMinutes(now.getMinutes() - now.getTimezoneOffset());
+            singleStart.min = now.toISOString().slice(0, 16);
+
+            singleStart.addEventListener('change', function() {
+                if(this.value) {
+                    let d = new Date(this.value);
+                    
+                    // FORCE SNAP: Round minutes to nearest 00 or 30
+                    let m = d.getMinutes();
+                    if (m !== 0 && m !== 30) {
+                        if (m < 15) { m = 0; }
+                        else if (m < 45) { m = 30; }
+                        else { m = 0; d.setHours(d.getHours() + 1); }
+                        d.setMinutes(m);
+                        
+                        // Update input so user sees the corrected time instantly
+                        let localD = new Date(d.getTime() - (d.getTimezoneOffset() * 60000));
+                        this.value = localD.toISOString().slice(0, 16);
+                    }
+
+                    // ADD 9 HOURS FOR END TIME
+                    let endD = new Date(d.getTime());
+                    endD.setHours(endD.getHours() + 9); 
+                    let endLocal = new Date(endD.getTime() - (endD.getTimezoneOffset() * 60000));
+                    singleEnd.value = endLocal.toISOString().slice(0, 16);
+                }
+            });
+
+            // --- WEEKLY SHIFT LOGIC (With Auto-Snapping) ---
+            document.querySelectorAll('.start-input').forEach(input => {
+                input.addEventListener('change', function() {
+                    let [h, m] = this.value.split(':');
+                    let hour = parseInt(h);
+                    let min = parseInt(m);
+
+                    // FORCE SNAP: Round minutes to nearest 00 or 30
+                    if (min !== 0 && min !== 30) {
+                        if (min < 15) { min = 0; }
+                        else if (min < 45) { min = 30; }
+                        else { min = 0; hour = (hour + 1) % 24; }
+                        
+                        // Update input so user sees the corrected time
+                        this.value = hour.toString().padStart(2, '0') + ':' + min.toString().padStart(2, '0');
+                    }
+
+                    // ADD 9 HOURS FOR END TIME
+                    let row = this.closest('tr');
+                    let endInput = row.querySelector('.end-input');
+                    let endH = (hour + 9) % 24;
+                    endInput.value = endH.toString().padStart(2, '0') + ':' + min.toString().padStart(2, '0');
+                });
+            });
+
+			// --- WEEKLY CALENDAR REFRESH FIX (With Monday Snap) ---
+			            const weekStartInput = document.querySelector('input[name="weekStartDate"]');
+			            weekStartInput.addEventListener('change', function() {
+			                if (!this.value) return;
+			                
+			                // Snap the chosen Javascript date to Monday
+			                let d = new Date(this.value);
+			                let day = d.getDay();
+			                let diff = d.getDate() - day + (day === 0 ? -6 : 1); // Adjust for Sunday
+			                const monday = new Date(d.setDate(diff));
+
+			                const today = new Date();
+			                today.setHours(0, 0, 0, 0);
+			                const dayNames = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+
+			                document.querySelectorAll('#scheduleTable tbody tr').forEach((row, index) => {
+			                    const rowDate = new Date(monday);
+			                    rowDate.setDate(monday.getDate() + index);
+			                    
+			                    // NEW: Update the UI table to show the actual calculated dates!
+			                    const firstCell = row.querySelector('td.fw-bold');
+			                    firstCell.innerHTML = `${dayNames[rowDate.getDay()]} <br><small class="text-primary" style="font-size: 0.75rem;">${rowDate.toLocaleDateString('en-GB', {day: 'numeric', month: 'short'})}</small>`;
+
+			                    const checkbox = row.querySelector('.working-cb');
+			                    
+			                    if (rowDate < today) {
+			                        checkbox.checked = false;
+			                        checkbox.disabled = true;
+			                        row.classList.add('bg-light', 'text-muted');
+			                    } else {
+			                        checkbox.disabled = false;
+			                        checkbox.checked = true; 
+			                        row.classList.remove('bg-light', 'text-muted');
+			                    }
+			                    toggleInputs(checkbox); 
+			                });
+			            });
+
+            // --- CALENDAR RENDERING ---
+            var calendarEl = document.getElementById('adminCalendar');
+            var events = [];
+            
+            /*[# th:each="shift : ${allShifts}"]*/
+            events.push({
+                id: /*[[${shift.id}]]*/ '',
+                title: /*[[${shift.employee.fullName + ' (' + shift.status + ')'}]]*/ '',
+                start: /*[[${#temporals.format(shift.startTime, 'yyyy-MM-dd''T''HH:mm:ss')}]]*/ '',
+                end: /*[[${#temporals.format(shift.endTime, 'yyyy-MM-dd''T''HH:mm:ss')}]]*/ '',
+                backgroundColor: /*[[${shift.status == 'COMPLETED' ? '#43e97b' : '#667eea'}]]*/ '#667eea',
+                borderColor: /*[[${shift.status == 'COMPLETED' ? '#38f9d7' : '#764ba2'}]]*/ '#764ba2'
+            });
+            /*[/]*/
+
+            var calendar = new FullCalendar.Calendar(calendarEl, {
+                initialView: 'timeGridWeek',
+                headerToolbar: { left: 'prev,next today', center: 'title', right: 'dayGridMonth,timeGridWeek,timeGridDay' },
+                events: events,
+                height: 600,
+                slotMinTime: '06:00:00',
+                slotMaxTime: '23:00:00',
+                slotDuration: '00:30:00', 
+                snapDuration: '00:30:00', 
+                allDaySlot: false,
+                nowIndicator: true
+            });
+            calendar.render();
+        });
+
+        function syncShifts() {
+            if (document.getElementById('sameShiftBox').checked) {
+                const firstStart = document.querySelector('.start-input').value;
+                const firstEnd = document.querySelector('.end-input').value;
+                document.querySelectorAll('.start-input').forEach(inp => { if(!inp.disabled) inp.value = firstStart; });
+                document.querySelectorAll('.end-input').forEach(inp => { if(!inp.disabled) inp.value = firstEnd; });
+            }
+        }
+        
+        function toggleInputs(checkbox) {
+            const row = checkbox.closest('tr');
+            row.querySelector('.start-input').disabled = !checkbox.checked;
+            if (!checkbox.checked) { row.classList.add('opacity-50'); } 
+            else { row.classList.remove('opacity-50'); }
+        }
+    </script>
+</body>

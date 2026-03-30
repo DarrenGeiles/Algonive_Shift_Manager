@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <title>My Profile</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css">
+    
+    <style>
+        body { 
+            font-family: 'Poppins', sans-serif; 
+            background: linear-gradient(135deg, #e0c3fc 0%, #8ec5fc 100%);
+            min-height: 100vh;
+            padding-bottom: 50px; 
+        }
+        .profile-card { 
+            border: none; 
+            border-radius: 20px; 
+            background-color: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(10px);
+            box-shadow: 0 15px 35px rgba(0,0,0,0.1);
+            overflow: hidden;
+        }
+        .profile-banner {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            height: 120px;
+            width: 100%;
+        }
+        .avatar-circle {
+            width: 120px;
+            height: 120px;
+            background: #ffffff;
+            border: 4px solid #f8fafc;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 3.5rem;
+            color: #667eea;
+            margin-top: -60px;
+            box-shadow: 0 8px 20px rgba(0,0,0,0.15);
+            margin-left: auto;
+            margin-right: auto;
+        }
+        .info-label {
+            font-size: 0.85rem;
+            color: #a0aec0;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            font-weight: 600;
+            margin-bottom: 5px;
+        }
+        .section-title {
+            color: #4a5568;
+            font-weight: 600;
+            font-size: 1.2rem;
+            border-bottom: 2px solid #e2e8f0;
+            padding-bottom: 8px;
+            margin-bottom: 20px;
+        }
+        .badge-role { font-size: 0.85rem; padding: 0.5em 1em; border-radius: 20px; letter-spacing: 1px; }
+        .form-control, .form-select {
+            border-radius: 8px;
+            border: 1px solid #e2e8f0;
+            background-color: #ffffff;
+            font-size: 0.95rem;
+            color: #2d3748;
+            font-weight: 500;
+            margin-bottom: 15px;
+            transition: all 0.3s ease;
+        }
+        .form-control:focus, .form-select:focus {
+            box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.2);
+            border-color: #667eea;
+        }
+        .form-control[readonly] {
+            background-color: #f8fafc;
+            color: #718096;
+            border-color: transparent;
+        }
+        .btn-custom {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            border: none;
+            color: white;
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+        .btn-custom:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 15px rgba(102, 126, 234, 0.3);
+            color: white;
+        }
+    </style>
+</head>
+<body>
+    <div th:replace="~{navbar :: header}"></div>
+
+    <div class="container py-5 mt-3">
+        <div class="row justify-content-center">
+            <div class="col-lg-8">
+                
+                <div class="card profile-card">
+                    <div class="profile-banner"></div>
+                    
+                    <div class="card-body px-5 pb-5 pt-0">
+                        <div class="avatar-circle"><i class="bi bi-person-fill"></i></div>
+                        
+                        <div class="text-center mt-3 mb-4">
+                            <h3 class="fw-bold text-dark mb-1" th:text="${user.fullName}">Employee Name</h3>
+                            <p class="text-muted mb-2"><i class="bi bi-person-badge me-2"></i><span th:text="${user.designation}">Designation</span></p>
+                            
+                            <span th:if="${user.role == 'ADMIN'}" class="badge bg-danger badge-role shadow-sm"><i class="bi bi-shield-lock-fill me-1"></i> ADMIN</span>
+                            <span th:if="${user.role == 'EMPLOYEE'}" class="badge bg-primary badge-role shadow-sm"><i class="bi bi-person-workspace me-1"></i> EMPLOYEE</span>
+                        </div>
+
+                        <div th:if="${param.updated}" class="alert alert-success text-center py-2 mb-4 shadow-sm border-0 fw-bold rounded-3">
+                            <i class="bi bi-check-circle-fill me-2"></i> Profile updated successfully!
+                        </div>
+
+                        <form th:action="@{/profile/update}" method="post">
+                            <div class="row">
+                                <div class="col-md-6 pe-md-4">
+                                    <h5 class="section-title"><i class="bi bi-briefcase-fill text-primary me-2"></i>Professional Info</h5>
+                                    
+                                    <div class="info-label"><i class="bi bi-hash me-1"></i>Employee ID <small>(Locked)</small></div>
+                                    <input type="text" class="form-control" th:value="${user.employeeId}" readonly>
+
+                                    <div class="info-label text-primary"><i class="bi bi-envelope-fill me-1"></i>Email Address</div>
+                                    <input type="email" name="email" class="form-control border-primary" th:value="${user.email}" required>
+                                </div>
+
+                                <div class="col-md-6 ps-md-4">
+                                    <h5 class="section-title"><i class="bi bi-person-lines-fill text-primary me-2"></i>Personal Info</h5>
+                                    
+                                    <div class="info-label"><i class="bi bi-calendar-date-fill me-1"></i>Date of Birth <small>(Locked)</small></div>
+                                    <input type="text" class="form-control" th:value="${#temporals.format(user.dob, 'dd MMMM yyyy')}" readonly>
+
+                                    <div class="info-label"><i class="bi bi-upc-scan me-1"></i>Aadhar Number <small>(Locked)</small></div>
+                                    <input type="text" class="form-control" th:value="${user.aadharNumber}" readonly>
+
+                                    <div class="info-label text-primary"><i class="bi bi-telephone-fill me-1"></i>Phone Number</div>
+                                    <input type="text" name="phoneNumber" class="form-control border-primary" th:value="${user.phoneNumber}" maxlength="10" required>
+                                </div>
+
+                                <div class="col-12 mt-2">
+                                    <div class="info-label text-primary"><i class="bi bi-geo-alt-fill me-1"></i>Residential Address</div>
+                                    <textarea name="address" class="form-control border-primary" rows="2" th:text="${user.address}" required></textarea>
+                                </div>
+                            </div>
+
+                            <div class="d-flex justify-content-center gap-3 mt-4 pt-3 border-top">
+                                <button type="button" onclick="history.back()" class="btn btn-outline-secondary rounded-pill px-4 fw-bold">
+                                    <i class="bi bi-arrow-left me-2"></i>Cancel
+                                </button>
+                                <button type="submit" class="btn btn-custom rounded-pill px-4 fw-bold">
+                                    <i class="bi bi-cloud-arrow-up-fill me-2"></i>Save Changes
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</body>
+</html>
